@@ -10,6 +10,8 @@ import unittest
 from glob import glob
 from ipaddress import IPv4Network
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import pytest
 
@@ -60,33 +62,25 @@ class TestPyMISPWarningLists(unittest.TestCase):
         results = self.warninglists.search('phishing.co.uk')
         self.assertEqual(results, [])
 
-
-@pytest.mark.network
-def test_fetch_xdg(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Fetch the warning lists from upstream into a throw-away XDG data home.
-
-    Opt-in: this test is deselected by default (see the ``network`` marker
-    registered in pyproject.toml) because it downloads the upstream repository
-    and because ``update_warninglists`` wipes the XDG data directory before
-    extracting. Run it with ``pytest -m network``.
-    """
-    # Never let the fetch touch the data directory of whoever runs the tests.
-    monkeypatch.delenv('XDG_MISP_HOME', raising=False)
-    monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path))
-    xdg_home_dir = tools.get_xdg_home_dir()
-    assert tmp_path in xdg_home_dir.parents, xdg_home_dir
-
-    tools.update_warninglists()
-    assert xdg_home_dir.exists()
-
-    fetched = WarningLists(from_xdg_home=True)
-    # Deliberately no comparison against the pinned submodule: upstream both adds
-    # and removes lists, so any relationship between the two sets goes stale. What
-    # this test asserts is that the fetch-and-load path works and yields usable lists.
-    assert len(fetched) > 0
-    for warninglist in fetched.values():
-        assert warninglist.name
-        assert warninglist.list is not None
+    @pytest.mark.network
+    def test_fetch_xdg(self):
+        with TemporaryDirectory() as temp_dir, patch.dict(os.environ, {'XDG_MISP_HOME': temp_dir}):
+            tools.update_warninglists()
+            storage_dir = tools.get_xdg_home_dir()
+            self.assertEqual(storage_dir, Path(temp_dir) / 'misp-warninglists')
+            self.assertTrue(storage_dir.exists())
+            warninglists = WarningLists(from_xdg_home=True)
+            # Upstream main can contain newer or additional lists than the pinned submodule.
+            downloaded_lists = {}
+            for warninglist_file in (storage_dir / 'lists').glob('*/list.json'):
+                with warninglist_file.open(encoding='utf-8') as f:
+                    warninglist = json.load(f)
+                downloaded_lists[warninglist['name']] = warninglist
+            self.assertTrue(downloaded_lists)
+            self.assertEqual(
+                {name: warninglist.warninglist for name, warninglist in warninglists.items()},
+                downloaded_lists,
+            )
 
 
 class TestCidrList(unittest.TestCase):
