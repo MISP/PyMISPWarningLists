@@ -13,6 +13,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import pytest
+
 from pymispwarninglists import WarningLists, tools, WarningList
 from pymispwarninglists.api import compile_network_filters, NetworkFilter
 
@@ -60,6 +62,7 @@ class TestPyMISPWarningLists(unittest.TestCase):
         results = self.warninglists.search('phishing.co.uk')
         self.assertEqual(results, [])
 
+    @pytest.mark.network
     def test_fetch_xdg(self):
         with TemporaryDirectory() as temp_dir, patch.dict(os.environ, {'XDG_MISP_HOME': temp_dir}):
             tools.update_warninglists()

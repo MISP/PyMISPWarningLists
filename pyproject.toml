@@ -37,6 +37,12 @@ mypy = "^2.4.0"
 pytest-cov = "^7.1.0"
 types-requests = "^2.33.0.20260508"
 
+[tool.pytest.ini_options]
+addopts = "-m 'not network'"
+markers = [
+    "network: tests that download data from the network (run with `pytest -m network`)",
+]
+
 [build-system]
 requires = ["poetry-core>=2.0"]
 build-backend = "poetry.core.masonry.api"
