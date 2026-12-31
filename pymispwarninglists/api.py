@@ -55,6 +55,9 @@ class WarningList():
 
         if self.slow_search and self.type == 'cidr':
             self._ipv4_filter, self._ipv6_filter = compile_network_filters(self.list)
+        elif self.slow_search and self.type == 'hostname':
+            # Same normalization as MISP: entries may start with a dot and are case insensitive
+            self._hostnames = {normalize_hostname(v) for v in self.list}
 
     def __repr__(self) -> str:
         return f'<{self.__class__.__name__}(type="{self.name}", version="{self.version}", description="{self.description}")'
@@ -93,7 +96,8 @@ class WarningList():
             parsed_url = urlparse(value)
             if parsed_url.hostname:
                 value = parsed_url.hostname
-            return any(value == v or value.endswith("." + v.lstrip(".")) for v in self.list)
+            labels = normalize_hostname(value).split('.')
+            return any('.'.join(labels[i:]) in self._hostnames for i in range(len(labels)))
         elif self.type == 'cidr':
             with suppress(AddressValueError, NetmaskValueError):
                 ipv4 = IPv4Address(value)
@@ -104,6 +108,10 @@ class WarningList():
             # The value to search isn't an IP address, falling back to default
             return self._fast_search(value)
         return False
+
+
+def normalize_hostname(hostname: str) -> str:
+    return hostname.strip('.').lower()
 
 
 class WarningLists(Mapping):
