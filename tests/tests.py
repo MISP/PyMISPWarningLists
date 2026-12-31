@@ -80,6 +80,27 @@ class TestPyMISPWarningLists(unittest.TestCase):
             )
 
 
+class TestHostnameList(unittest.TestCase):
+
+    def setUp(self):
+        self.hostname_list = WarningList({
+            'name': 'hostnames', 'description': '', 'version': 1, 'type': 'hostname',
+            'list': ['.bank.example', '.MixedCase.example', 'trailing.example.', 'plain.example']
+        }, slow_search=True)
+
+    def test_match(self):
+        for value in ['bank.example', 'www.bank.example', 'https://bank.example/login', 'www.bank.example.',
+                      'mixedcase.example', 'www.mixedcase.example', 'https://www.MixedCase.example/',
+                      'trailing.example', 'www.trailing.example', 'plain.example', 'PLAIN.example', 'a.b.plain.example']:
+            with self.subTest(value=value):
+                self.assertIn(value, self.hostname_list)
+
+    def test_no_match(self):
+        for value in ['notbank.example', 'example', 'bank.example.org', 'notplain.example', 'https://notplain.example/plain.example', '', '.']:
+            with self.subTest(value=value):
+                self.assertNotIn(value, self.hostname_list)
+
+
 class TestCidrList(unittest.TestCase):
 
     cidr_list: WarningList
